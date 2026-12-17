@@ -105,12 +105,36 @@ $('form').onsubmit = async e => {
   } catch (err) { if (me === latest) $('status').textContent = err.message; }
 };
 
+// Prices saved by update.py once a day. null if this game is not saved yet.
+const SHARDS = 500;
+async function saved(id) {
+  try {
+    const res = await fetch('data/' + (id % SHARDS) + '.json', { cache: 'no-cache' });
+    const file = res.ok && await res.json();
+    const entries = file && file.games[id];
+    if (!entries) return null;
+    const rows = [], unavailable = [], failed = [];
+    entries.forEach((p, i) => {
+      const region = file.regions[i];
+      if (p === null) return unavailable.push(region);
+      const rate = p && file.rates[p[0]];
+      if (!rate) return failed.push(region);
+      const [currency, initial, final, discount, was, now] = p;
+      rows.push({ region, currency, discount, original: was || now, sale: discount ? now : null,
+        usd: final / 100 / rate, originalUsd: initial / 100 / rate });
+    });
+    rows.sort((a, b) => a.usd - b.usd);
+    return { rows, unavailable, failed, eurRate: file.rates.EUR, checkedAt: file.checkedAt,
+      suspicious: rows.length > 10 && new Set(rows.map(r => r.currency)).size === 1 };
+  } catch { return null; }
+}
+
 async function showPrices(g) {
   const me = ++latest;
   $('games').innerHTML = $('result').innerHTML = '';
   $('status').textContent = 'Checking prices for ' + g.name + ' in every region…';
   try {
-    const d = await api('/api/prices?id=' + g.id);
+    const d = await saved(g.id) || await api('/api/prices?id=' + g.id);
     if (me !== latest) return;
     $('status').textContent = '';
     shown = { g, d };
