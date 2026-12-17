@@ -1,0 +1,57 @@
+name: Website
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'   # every night (UTC)
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Only this many games (for testing). Empty = all.'
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  prices:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency: prices
+    steps:
+      - uses: actions/checkout@v4
+      - run: python update.py
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+          LIMIT: ${{ inputs.limit }}
+      - uses: actions/cache/save@v4
+        with:
+          path: data
+          key: prices-${{ github.run_id }}
+
+  publish:
+    needs: prices
+    if: ${{ !cancelled() && needs.prices.result != 'failure' }}
+    runs-on: ubuntu-latest
+    concurrency: publish
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
+      - run: |
+          mkdir site && cp index.html site/
+          if [ -d data ]; then cp -r data site/; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
