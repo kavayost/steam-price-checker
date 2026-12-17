@@ -4,42 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where is it cheapest?</title>
+<script>
+let theme = null;
+try { theme = localStorage.getItem('theme'); } catch {}
+document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
 <style>
-  :root { color-scheme: light dark;
-    --bg:#f6f5f1; --ink:#1e2420; --soft:#5d665f; --line:#d9d8d0; --card:#fff; --low:#17734a; --bar:#b9d8c6; }
-  @media (prefers-color-scheme: dark) { :root {
-    --bg:#151a17; --ink:#e9ece8; --soft:#9ca69f; --line:#303832; --card:#1d2420; --low:#6fd3a0; --bar:#2b5540; } }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:48px 20px 80px; }
-  h1 { font-size:32px; line-height:1.15; margin:0 0 20px; }
-  form { display:flex; gap:8px; }
-  input { flex:1; min-width:0; }
-  input, button { font:inherit; color:inherit; padding:11px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); }
-  button { cursor:pointer; }
-  form button { background:var(--ink); color:var(--bg); border-color:var(--ink); }
-  :focus-visible { outline:2px solid var(--low); outline-offset:2px; }
-  #games { display:grid; gap:6px; margin-top:16px; }
-  #games button { display:flex; align-items:center; gap:12px; text-align:left; padding:8px; }
-  #games img { width:92px; border-radius:4px; }
-  #status { margin:20px 0 0; color:var(--soft); }
-  h2 { margin:32px 0 2px; font-size:24px; }
-  .best { font-size:20px; margin:0 0 20px; } .best b { color:var(--low); }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  th { text-align:left; font-size:14px; color:var(--soft); font-weight:500; }
-  th, td { padding:8px 6px; border-bottom:1px solid var(--line); }
+  :root { color-scheme:light; --bg:#fff; --ink:#000; --soft:#8a8a8a; --link:#0000ee; --mark:#ffdd00; --glow:#bfe3dc; }
+  :root[data-theme="dark"] { color-scheme:dark; --bg:#000; --ink:#e8e8e8; --soft:#808080; --link:#8ab4ff; --mark:#5c4f00; --glow:#1f4a43; }
+  * { box-sizing:border-box; border-radius:0; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.35 Arial,Helvetica,sans-serif; }
+  main { padding:8px 15px 80px; }
+  a { color:var(--link); }
+  .top { display:flex; justify-content:space-between; gap:12px; align-items:start; }
+  .top p { margin:0; }
+  h1 { font-weight:400; font-size:clamp(28px,4.6vw,56px); line-height:1.05; margin:24px 0 12px; max-width:22em; }
+  h2 { font-weight:400; font-style:italic; font-size:28px; margin:36px 0 8px; }
+  h2::before { content:'Title \2013  '; color:var(--soft); font-style:normal; }
+  form { display:flex; flex-wrap:wrap; max-width:720px; margin-top:24px; }
+  input, button, select { font:inherit; color:var(--ink); background:var(--bg); border:2px solid var(--ink); }
+  input { flex:1; min-width:0; font-size:28px; padding:6px 10px; box-shadow:0 0 14px var(--glow); }
+  button { cursor:pointer; padding:4px 12px; }
+  form button { font-size:28px; border-left:0; }
+  button:hover { background:var(--ink); color:var(--bg); }
+  :focus-visible { outline:3px dashed var(--link); outline-offset:2px; }
+  #status { margin:16px 0; font-style:italic; }
+  #games { max-width:720px; }
+  #games button { display:flex; width:100%; align-items:center; gap:12px; text-align:left; padding:6px; margin-top:-2px; }
+  #games img { width:92px; }
+  .best { font-size:clamp(24px,3.4vw,40px); line-height:1.15; margin:0 0 20px; } .best b { font-weight:400; background:var(--mark); }
+  .wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; border:2px solid var(--ink); font-variant-numeric:tabular-nums; }
+  th, td { border:1px solid var(--ink); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { font-weight:700; }
   .n { text-align:right; white-space:nowrap; }
-  .bar { height:5px; border-radius:3px; background:var(--bar); margin-top:4px; }
-  tbody tr:first-child td { font-weight:600; } tbody tr:first-child .bar { background:var(--low); }
-  .sale { color:var(--low); font-size:14px; }
-  s, .was { color:var(--soft); font-weight:400; } .was { font-size:14px; }
-  select { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:2px; }
-  @media (max-width:520px) { main { padding:28px 12px 60px; } table { font-size:14px; } th, td { padding:8px 3px; } th { font-size:12px; } .sale, .was { font-size:12px; } }
-  .note { color:var(--soft); font-size:14px; }
+  .bar { height:10px; background:var(--ink); margin-top:4px; }
+  tbody tr:first-child td { background:var(--mark); }
+  .sale { font-style:italic; }
+  s, .was { color:var(--soft); }
+  .note { max-width:720px; }
+  footer { margin-top:48px; color:var(--soft); }
+  @media (max-width:520px) { main { padding:8px 8px 60px; } table { font-size:12px; } th, td { padding:4px 3px; } input, form button { font-size:20px; } }
 </style>
 </head>
 <body><main>
-  <h1>Where is it cheapest on Steam?</h1>
+  <div class="top">
+    <p>Steam Price Checker / 41 regions / <a href="https://github.com/kavayost/steam-price-checker">Code</a></p>
+    <button id="theme" type="button"></button>
+  </div>
+  <h1>Hello world,<br>where is it cheapest on Steam? Type a game below, pick it, and compare what every region pays.</h1>
   <form id="form">
     <input id="term" aria-label="Game name" placeholder="Game name" required autofocus>
     <button>Search</button>
@@ -47,6 +60,7 @@
   <p id="status" role="status"></p>
   <div id="games"></div>
   <div id="result"></div>
+  <footer>Year &ndash; <i>2026</i> &nbsp;Type &ndash; <i>price table</i> &nbsp;Source &ndash; <i>Steam store</i></footer>
 </main>
 <script>
 // Address of the Cloudflare relay (worker.js). No slash at the end.
@@ -54,6 +68,14 @@ const RELAY = 'https://lucky-sea-8b0a.marianstefanpopa.workers.dev';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const root = document.documentElement;
+const label = () => $('theme').textContent = root.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode';
+$('theme').onclick = () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+  label();
+};
+label();
 let latest = 0;
 let shown = null;      // the game and prices on screen
 let currency = 'USD';
@@ -115,14 +137,14 @@ function render() {
   const options = ['USD', 'EUR'].map(c => '<option' + (c === currency ? ' selected' : '') + '>' + c + '</option>').join('');
   $('result').innerHTML = '<h2>' + esc(g.name) + '</h2>' +
     '<p class="best">Cheapest: <b>' + esc(d.rows[0].region) + ', ' + money(d.rows[0].usd) + '</b></p>' + noteHtml +
-    '<table><thead><tr><th>Region</th><th class="n">Original price</th><th class="n">Sale price</th>' +
+    '<div class="wrap"><table><thead><tr><th>Region</th><th class="n">Original price</th><th class="n">Sale price</th>' +
     '<th class="n"><label>In <select id="currency">' + options + '</select></label></th></tr></thead><tbody>' +
     d.rows.map(r => '<tr><td>' + esc(r.region) +
       '<div class="bar" style="width:' + (r.usd / max * 100) + '%"></div></td>' +
       '<td class="n">' + (r.sale ? '<s>' + esc(r.original) + '</s>' : esc(r.original)) + '</td>' +
       '<td class="n">' + (r.sale ? esc(r.sale) + '<div class="sale">-' + Number(r.discount) + '%</div>' : '–') + '</td>' +
       '<td class="n">' + money(r.usd) + (r.sale ? '<div class="was"><s>' + money(r.originalUsd) + '</s></div>' : '') + '</td></tr>').join('') +
-    '</tbody></table><p class="note">Checked ' + new Date(d.checkedAt).toLocaleString() +
+    '</tbody></table></div><p class="note">Checked ' + new Date(d.checkedAt).toLocaleString() +
     '. Converted with daily rates from <a href="https://www.exchangerate-api.com">Exchange Rate API</a>.</p>';
   $('currency').onchange = e => { currency = e.target.value; render(); $('currency').focus(); };
 }
