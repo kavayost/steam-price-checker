@@ -10,31 +10,52 @@ on:
         description: 'Only this many games (for testing). Empty = all.'
         required: false
 
+concurrency:
+  group: ${{ github.event_name == 'push' && 'page' || 'prices' }}
+
 permissions:
   contents: read
   pages: write
   id-token: write
 
 jobs:
-  prices:
+  fetch:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    concurrency: prices
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
-      - run: python update.py
+      - run: python update.py ${{ matrix.part }} 10
         env:
           STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
           LIMIT: ${{ inputs.limit }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: part-*.json.gz
+          retention-days: 1
+
+  prices:
+    needs: fetch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+      - run: python update.py merge 10
       - uses: actions/cache/save@v4
         with:
           path: data
           key: prices-${{ github.run_id }}
 
   publish:
-    needs: prices
-    if: ${{ !cancelled() && needs.prices.result != 'failure' }}
+    needs: [fetch, prices]
+    if: ${{ !cancelled() && needs.prices.result != 'failure' && needs.fetch.result != 'failure' }}
     runs-on: ubuntu-latest
     concurrency: publish
     environment:

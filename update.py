@@ -1,5 +1,5 @@
 """Saves every game's price in every region to data/. GitHub runs this once a day."""
-import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import glob, gzip, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 SHARDS = 500   # must match SHARDS in index.html
 BATCH = 1000   # games per request to Steam
@@ -70,22 +70,26 @@ def regions():
     return dict(re.findall(r"(\w\w): '([^']*)'", block))
 
 
-def main():
+def collect(part, parts):
+    """Fetches every game for one share of the regions and writes part-N.json.gz."""
     names, ids = regions(), all_games()
+    mine = list(names)[part::parts]
+    print(f'Steam lists {len(ids)} games.', flush=True)
     limit = int(os.environ.get('LIMIT') or 0)
     if limit:
         ids = ids[:limit]
     batches = [ids[i:i + BATCH] for i in range(0, len(ids), BATCH)]
-    print(f'{len(ids)} games, {len(names)} regions, {len(batches) * len(names)} requests', flush=True)
+    print(f'{len(ids)} games, {len(mine)} regions, {len(batches) * len(mine)} requests', flush=True)
 
     # For each game, one entry per region: list = price, None = not sold, 0 = could not check.
-    prices = {i: [0] * len(names) for i in ids}
+    prices = {i: {} for i in ids}
     failed = 0
     # Does Steam answer this computer at all?
     if steam('https://store.steampowered.com/api/appdetails?filters=price_overview&cc=US&appids=620') is None:
         sys.exit('Steam does not answer even a single game from here. Keeping the old prices.')
     print('Single game check passed.', flush=True)
-    for r, cc in enumerate(names):
+    for cc in mine:
+        r = list(names).index(cc)
         for batch in batches:
             data = fetch(cc, batch)
             for i in batch:
@@ -98,9 +102,27 @@ def main():
                                 p['initial_formatted'], p['final_formatted']] if p else None
         print(f'{cc} done', flush=True)
 
-    if failed > len(ids) * len(names) * 0.2:
+    if failed > len(ids) * len(mine) * 0.2:
         sys.exit('Too many prices are missing. Keeping the old ones.')
 
+    with gzip.open(f'part-{part}.json.gz', 'wt', encoding='utf-8') as f:
+        json.dump(prices, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'Done. {failed} prices could not be checked.')
+
+
+def merge(parts):
+    """Joins the parts into the files the website reads."""
+    names = regions()
+    files = glob.glob('part-*.json.gz')
+    if len(files) != parts:
+        sys.exit(f'Expected {parts} parts, found {len(files)}. Keeping the old prices.')
+    prices = {}
+    for name in files:
+        with gzip.open(name, 'rt', encoding='utf-8') as f:
+            for i, found in json.load(f).items():
+                row = prices.setdefault(int(i), [0] * len(names))
+                for r, price in found.items():
+                    row[int(r)] = price
     rates = get('https://open.er-api.com/v6/latest/USD')['rates']
     os.makedirs('data', exist_ok=True)
     shards = [{} for _ in range(SHARDS)]
@@ -110,7 +132,17 @@ def main():
     for n, shard in enumerate(shards):  # each file carries its own date and rates
         with open(f'data/{n}.json', 'w', encoding='utf-8') as f:
             json.dump({**meta, 'games': shard}, f, ensure_ascii=False, separators=(',', ':'))
-    print(f'Saved. {failed} prices could not be checked.')
+    print(f'Saved {len(prices)} games.')
 
 
-main()
+# python update.py            everything in one go
+# python update.py PART N     share PART (from 0) of N
+# python update.py merge N    join N shares
+args = sys.argv[1:]
+if not args:
+    collect(0, 1)
+    merge(1)
+elif args[0] == 'merge':
+    merge(int(args[1]))
+else:
+    collect(int(args[0]), int(args[1]))
