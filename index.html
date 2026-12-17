@@ -18,7 +18,7 @@ document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-sc
   a { color:var(--link); }
   .top { display:flex; justify-content:space-between; gap:12px; align-items:start; }
   .top p { margin:0; }
-  h1 { font-weight:400; font-size:clamp(28px,4.6vw,56px); line-height:1.05; margin:24px 0 12px; max-width:22em; }
+  h1 { font-weight:400; font-size:clamp(28px,4.6vw,56px); line-height:1.05; margin:18vh 0 0; }
   h2 { font-weight:400; font-style:italic; font-size:28px; margin:36px 0 8px; }
   h2::before { content:'Title \2013  '; color:var(--soft); font-style:normal; }
   form { display:flex; flex-wrap:wrap; max-width:720px; margin-top:24px; }
@@ -43,16 +43,15 @@ document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-sc
   .sale { font-style:italic; }
   s, .was { color:var(--soft); }
   .note { max-width:720px; }
-  footer { margin-top:48px; color:var(--soft); }
   @media (max-width:520px) { main { padding:8px 8px 60px; } table { font-size:12px; } th, td { padding:4px 3px; } input, form button { font-size:20px; } }
 </style>
 </head>
 <body><main>
   <div class="top">
-    <p>Steam Price Checker / 41 regions / <a href="https://github.com/kavayost/steam-price-checker">Code</a></p>
+    <p><a href="https://github.com/kavayost/steam-price-checker">Code</a></p>
     <button id="theme" type="button"></button>
   </div>
-  <h1>Hello world,<br>where is it cheapest on Steam? Type a game below, pick it, and compare what every region pays.</h1>
+  <h1>Where is it cheapest on Steam?</h1>
   <form id="form">
     <input id="term" aria-label="Game name" placeholder="Game name" required autofocus>
     <button>Search</button>
@@ -60,7 +59,6 @@ document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-sc
   <p id="status" role="status"></p>
   <div id="games"></div>
   <div id="result"></div>
-  <footer>Year &ndash; <i>2026</i> &nbsp;Type &ndash; <i>price table</i> &nbsp;Source &ndash; <i>Steam store</i></footer>
 </main>
 <script>
 // Address of the Cloudflare relay (worker.js). No slash at the end.
