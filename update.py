@@ -44,7 +44,7 @@ def fetch(cc, batch):
     return {**fetch(cc, batch[:half]), **fetch(cc, batch[half:])}
 
 
-def all_games():
+def all_games(names=None):
     if os.environ.get('APP_IDS'):  # for testing
         return [int(i) for i in os.environ['APP_IDS'].split(',')]
     key = os.environ.get('STEAM_API_KEY')
@@ -58,6 +58,8 @@ def all_games():
         except urllib.error.HTTPError as err:  # don't print the address, it holds the key
             sys.exit(f'Could not get the game list: HTTP {err.code}. Check the API key.')
         ids += [app['appid'] for app in data.get('apps', [])]
+        if names is not None:
+            names += [[app['appid'], app['name']] for app in data.get('apps', []) if app.get('name')]
         if not data.get('have_more_results'):
             return ids
         last = data['last_appid']
@@ -135,11 +137,24 @@ def merge(parts):
     print(f'Saved {len(prices)} games.')
 
 
+def save_names():
+    """The list the website searches, so searching asks Steam nothing."""
+    names = []
+    all_games(names)
+    os.makedirs('data', exist_ok=True)
+    with open('data/names.json', 'w', encoding='utf-8') as f:
+        json.dump(names, f, ensure_ascii=False, separators=(',', ':'))
+    print(f'Saved {len(names)} names.')
+
+
+# python update.py names      only the list of game names
 # python update.py            everything in one go
 # python update.py PART N     share PART (from 0) of N
 # python update.py merge N    join N shares
 args = sys.argv[1:]
-if not args:
+if args == ['names']:
+    save_names()
+elif not args:
     collect(0, 1)
     merge(1)
 elif args[0] == 'merge':

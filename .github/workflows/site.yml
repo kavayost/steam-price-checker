@@ -68,6 +68,10 @@ jobs:
           path: data
           key: prices-${{ github.run_id }}
           restore-keys: prices-
+      - run: python update.py names
+        continue-on-error: true
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
       - run: |
           mkdir site && cp index.html site/
           if [ -d data ]; then cp -r data site/; fi

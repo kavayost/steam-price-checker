@@ -93,17 +93,36 @@ $('form').onsubmit = async e => {
   $('games').innerHTML = $('result').innerHTML = '';
   $('status').textContent = 'Searching…';
   try {
-    const games = await api('/api/search?q=' + encodeURIComponent($('term').value));
+    const games = await savedSearch($('term').value) || await api('/api/search?q=' + encodeURIComponent($('term').value));
     if (me !== latest) return;
     $('status').textContent = games.length ? 'Pick a game:' : 'No games found. Try a shorter name.';
     for (const g of games) {
       const b = document.createElement('button');
       b.innerHTML = '<img alt="" src="' + esc(g.image || '') + '"><span>' + esc(g.name) + '</span>';
       b.onclick = () => showPrices(g);
+      b.querySelector('img').onerror = e => e.target.remove();  // some games have no picture here
       $('games').append(b);
     }
   } catch (err) { if (me === latest) $('status').textContent = err.message; }
 };
+
+// Search the saved list of names. null if there is no list or nothing matches.
+let nameList;
+const plain = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+async function savedSearch(text) {
+  nameList ||= fetch('data/names.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const list = await nameList;
+  const term = plain(text);
+  if (!list || !term) return null;
+  const hits = [];
+  for (const [id, name] of list) {
+    const n = plain(name);
+    if (n.includes(term)) hits.push({ id, name, rank: n === term ? 0 : n.startsWith(term) ? 1 : 2 });
+  }
+  hits.sort((a, b) => a.rank - b.rank || a.name.length - b.name.length);
+  return hits.length ? hits.slice(0, 20).map(g => ({ ...g,
+    image: 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + g.id + '/capsule_231x87.jpg' })) : null;
+}
 
 // Prices saved by update.py once a day. null if this game is not saved yet.
 const SHARDS = 500;
