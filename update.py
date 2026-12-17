@@ -4,6 +4,7 @@ import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 SHARDS = 500   # must match SHARDS in index.html
 BATCH = 1000   # games per request to Steam
 PAUSE = 1.6    # seconds between requests, to stay under Steam's limit
+errors = 0
 
 
 def get(url):
@@ -18,10 +19,29 @@ def steam(url):
         try:
             return get(url)
         except (OSError, ValueError) as err:
+            if getattr(err, 'code', None) == 500:  # something in this batch: waiting won't help
+                return None
             print('  request failed:', getattr(err, 'code', type(err).__name__), flush=True)
             if wait is None:
                 return None
             time.sleep(wait)
+
+
+def fetch(cc, batch):
+    """{game id: Steam's answer}. A batch Steam chokes on is split until only the bad games are left."""
+    data = steam('https://store.steampowered.com/api/appdetails?filters=price_overview'
+                 f'&cc={cc}&appids=' + ','.join(map(str, batch)))
+    if data is not None:
+        return data
+    if len(batch) == 1:
+        print(f'  no answer for game {batch[0]} in {cc}', flush=True)
+        return {}
+    global errors
+    errors += 1
+    if errors > 500:
+        sys.exit('Steam keeps failing. Keeping the old prices.')
+    half = len(batch) // 2
+    return {**fetch(cc, batch[:half]), **fetch(cc, batch[half:])}
 
 
 def all_games():
@@ -61,21 +81,25 @@ def main():
     # For each game, one entry per region: list = price, None = not sold, 0 = could not check.
     prices = {i: [0] * len(names) for i in ids}
     failed = 0
+    # Does Steam answer this computer at all?
+    if steam('https://store.steampowered.com/api/appdetails?filters=price_overview&cc=US&appids=620') is None:
+        sys.exit('Steam does not answer even a single game from here. Keeping the old prices.')
+    print('Single game check passed.', flush=True)
     for r, cc in enumerate(names):
         for batch in batches:
-            data = steam('https://store.steampowered.com/api/appdetails?filters=price_overview'
-                         f'&cc={cc}&appids=' + ','.join(map(str, batch)))
-            if data is None:
-                failed += 1
-                if failed > len(batches) * 2:
-                    sys.exit('Steam is refusing too many requests. Keeping the old prices.')
-                continue
+            data = fetch(cc, batch)
             for i in batch:
-                game = data.get(str(i)) or {}
+                if str(i) not in data:
+                    failed += 1
+                    continue
+                game = data[str(i)] or {}
                 p = game.get('success') and isinstance(game.get('data'), dict) and game['data'].get('price_overview')
                 prices[i][r] = [p['currency'], p['initial'], p['final'], p['discount_percent'],
                                 p['initial_formatted'], p['final_formatted']] if p else None
         print(f'{cc} done', flush=True)
+
+    if failed > len(ids) * len(names) * 0.2:
+        sys.exit('Too many prices are missing. Keeping the old ones.')
 
     rates = get('https://open.er-api.com/v6/latest/USD')['rates']
     os.makedirs('data', exist_ok=True)
@@ -86,7 +110,7 @@ def main():
     for n, shard in enumerate(shards):  # each file carries its own date and rates
         with open(f'data/{n}.json', 'w', encoding='utf-8') as f:
             json.dump({**meta, 'games': shard}, f, ensure_ascii=False, separators=(',', ':'))
-    print(f'Saved. {failed} requests failed.')
+    print(f'Saved. {failed} prices could not be checked.')
 
 
 main()
