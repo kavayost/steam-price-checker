@@ -2,7 +2,7 @@
 import glob, gzip, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 SHARDS = 500   # must match SHARDS in index.html
-BATCH = 1000   # games per request to Steam
+BATCH = 300    # games per request to Steam; it answers HTTP 500 above roughly 400
 PAUSE = 1.6    # seconds between requests, to stay under Steam's limit
 errors = 0
 
@@ -20,6 +20,7 @@ def steam(url):
             return get(url)
         except (OSError, ValueError) as err:
             if getattr(err, 'code', None) == 500:  # something in this batch: waiting won't help
+                print('  HTTP 500, splitting the batch', flush=True)
                 return None
             print('  request failed:', getattr(err, 'code', type(err).__name__), flush=True)
             if wait is None:
@@ -38,7 +39,7 @@ def fetch(cc, batch):
         return {}
     global errors
     errors += 1
-    if errors > 500:
+    if errors > 3000:
         sys.exit('Steam keeps failing. Keeping the old prices.')
     half = len(batch) // 2
     return {**fetch(cc, batch[:half]), **fetch(cc, batch[half:])}
